@@ -4,6 +4,7 @@ import type { Product, CartItem } from './types'
 import { Header } from './components/Header'
 import { ProductCard } from './components/ProductCard'
 import { Cart } from './components/Cart'
+import { FilterBar } from './components/FilterBar'
 
 function App() {
   // Sample product data - this would typically come from an API
@@ -76,6 +77,15 @@ function App() {
 
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  
+  // Filter and sort states
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [sortBy, setSortBy] = useState<string>('default');
+  
+  // UI preference states
+  const [currency, setCurrency] = useState<'USD' | 'EUR'>('USD');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(false);
 
   // Add product to cart
   const handleAddToCart = (product: Product) => {
@@ -116,8 +126,39 @@ function App() {
   // Calculate total items in cart
   const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
+  // Get unique categories from products
+  const categories = ['All', ...Array.from(new Set(products.map(p => p.category)))];
+
+  // Filter products by category
+  const filteredProducts = selectedCategory === 'All'
+    ? products
+    : products.filter(p => p.category === selectedCategory);
+
+  // Sort products
+  const sortedProducts = [...filteredProducts].sort((a, b) => {
+    switch (sortBy) {
+      case 'price-low':
+        return a.price - b.price;
+      case 'price-high':
+        return b.price - a.price;
+      case 'name':
+        return a.name.localeCompare(b.name);
+      default:
+        return 0;
+    }
+  });
+
+  // Currency conversion (EUR is approximately 0.92 USD)
+  const convertPrice = (price: number): number => {
+    return currency === 'EUR' ? price * 0.92 : price;
+  };
+
+  const getCurrencySymbol = (): string => {
+    return currency === 'USD' ? '$' : '€';
+  };
+
   return (
-    <div className="app">
+    <div className={`app ${isDarkTheme ? 'dark' : ''}`}>
       <Header 
         cartItemCount={cartItemCount}
         onCartClick={handleCartToggle}
@@ -125,12 +166,31 @@ function App() {
       
       <main className="main-content">
         <h2 className="section-title">Our Collection</h2>
-        <div className="product-grid">
-          {products.map(product => (
+        
+        <FilterBar
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          currency={currency}
+          onCurrencyChange={setCurrency}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          isDarkTheme={isDarkTheme}
+          onThemeChange={setIsDarkTheme}
+        />
+        
+        <div className={`product-grid ${viewMode}`}>
+          {sortedProducts.map(product => (
             <ProductCard
               key={product.id}
               product={product}
               onAddToCart={handleAddToCart}
+              currency={currency}
+              currencySymbol={getCurrencySymbol()}
+              convertPrice={convertPrice}
+              viewMode={viewMode}
             />
           ))}
         </div>
